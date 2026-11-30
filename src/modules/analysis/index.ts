@@ -9,3 +9,4 @@ export {
   type DependencyGraphEdge,
   type DependencyGraphNode,
 } from './dependency-graph';
+export { findCircularDependencies } from './circular-dependencies';
