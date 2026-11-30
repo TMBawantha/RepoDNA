@@ -146,8 +146,13 @@
           File dependencies
         </h2>
         <p class="mt-2 text-sm text-slate-700">
-          Expand a file to see what it imports and which files import it.
+          Select a node to highlight its connections. Expand a file below to see what it imports and
+          which files import it.
         </p>
+        <div
+          id="repository-dependency-graph"
+          class="mt-3 overflow-x-auto rounded border border-slate-200 bg-white"
+        ></div>
         <div id="repository-dependencies-content" class="mt-3 space-y-2 text-sm"></div>
       </section>
     </main>

@@ -1,4 +1,6 @@
 import { summarizeFileClassification } from './modules/analysis/file-classification';
+import type { DependencyGraph } from './modules/analysis';
+import { layoutDependencyGraph, neighborsOf } from './modules/explorer/dependency-graph-view';
 import { parseRepositoryUrl } from './modules/repository';
 import { fetchRepositoryMetadata, type RepositoryMetadata } from './modules/repository/metadata';
 import { fetchRepositoryFileTree, type RepositoryFileTree } from './modules/repository/file-tree';
@@ -43,6 +45,8 @@ const sourceFiles = document.querySelector('#repository-source-files')!;
 const importSummary = document.querySelector('#repository-import-summary')!;
 const dependenciesSection = document.querySelector<HTMLElement>('#repository-dependencies')!;
 const dependenciesContent = document.querySelector('#repository-dependencies-content')!;
+const dependencyGraph = document.querySelector('#repository-dependency-graph')!;
+const svgNamespace = 'http://www.w3.org/2000/svg';
 document.querySelector('#repository-source-limit')!.textContent =
   `Fetch up to ${MAX_SOURCE_REQUESTS} JavaScript or TypeScript files of at most ${MAX_SOURCE_BYTES / 1024} KiB each.`;
 const numberFormat = new Intl.NumberFormat();
@@ -67,6 +71,7 @@ function clearFeedback() {
   importSummary.textContent = '';
   dependenciesSection.hidden = true;
   dependenciesContent.replaceChildren();
+  dependencyGraph.replaceChildren();
   treeWarning.hidden = true;
   treeContent.replaceChildren();
 }
@@ -115,6 +120,77 @@ function showClassification(tree: RepositoryFileTree) {
   renderCounts(languageCounts, languages);
   renderCounts(categoryCounts, categories);
   classificationSection.hidden = false;
+}
+
+function renderDependencyGraph(graph: DependencyGraph) {
+  const view = layoutDependencyGraph(graph);
+  const svg = document.createElementNS(svgNamespace, 'svg');
+  svg.setAttribute('width', String(view.width + 220));
+  svg.setAttribute('height', String(view.height));
+  svg.setAttribute('viewBox', `-8 -8 ${view.width + 220} ${view.height + 16}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Dependency graph');
+  svg.classList.add('block', 'max-w-none', 'p-2');
+
+  const positions = new Map(view.nodes.map((node) => [node.path, node]));
+  const edgeElements: SVGLineElement[] = [];
+  for (const edge of view.edges) {
+    const from = positions.get(edge.sourcePath);
+    const to = positions.get(edge.targetPath);
+    if (!from || !to) continue;
+    const line = document.createElementNS(svgNamespace, 'line');
+    line.setAttribute('x1', String(from.x));
+    line.setAttribute('y1', String(from.y));
+    line.setAttribute('x2', String(to.x));
+    line.setAttribute('y2', String(to.y));
+    line.setAttribute('stroke', '#94a3b8');
+    line.setAttribute('stroke-width', '1.5');
+    line.dataset.source = edge.sourcePath;
+    line.dataset.target = edge.targetPath;
+    svg.append(line);
+    edgeElements.push(line);
+  }
+
+  const nodeElements = new Map<string, SVGGElement>();
+  for (const node of view.nodes) {
+    const group = document.createElementNS(svgNamespace, 'g');
+    group.style.cursor = 'pointer';
+    const circle = document.createElementNS(svgNamespace, 'circle');
+    circle.setAttribute('cx', String(node.x));
+    circle.setAttribute('cy', String(node.y));
+    circle.setAttribute('r', '8');
+    circle.setAttribute('fill', node.inCycle ? '#d97706' : '#4338ca');
+    const label = document.createElementNS(svgNamespace, 'text');
+    label.setAttribute('x', String(node.x + 12));
+    label.setAttribute('y', String(node.y + 4));
+    label.setAttribute('font-size', '11');
+    label.setAttribute('fill', '#334155');
+    label.textContent = node.path;
+    const title = document.createElementNS(svgNamespace, 'title');
+    title.textContent = node.inCycle ? `${node.path} (circular)` : node.path;
+    group.append(circle, label, title);
+    group.dataset.path = node.path;
+    svg.append(group);
+    nodeElements.set(node.path, group);
+  }
+
+  let selected: string | undefined;
+  svg.addEventListener('click', (event) => {
+    const group = (event.target as Element).closest('g[data-path]');
+    const path = group?.getAttribute('data-path') ?? undefined;
+    selected = selected === path ? undefined : path;
+    const visible = selected ? neighborsOf(view, selected) : undefined;
+    for (const [nodePath, element] of nodeElements) {
+      element.setAttribute('opacity', !visible || visible.has(nodePath) ? '1' : '0.25');
+    }
+    for (const line of edgeElements) {
+      const connected =
+        !selected || line.dataset.source === selected || line.dataset.target === selected;
+      line.setAttribute('opacity', connected ? '1' : '0.15');
+    }
+  });
+
+  dependencyGraph.append(svg);
 }
 
 sourceButton.addEventListener('click', async () => {
@@ -178,6 +254,8 @@ sourceButton.addEventListener('click', async () => {
         importSummary.textContent = `Static imports and re-exports in fetched files · Internal ${numberFormat.format(counts.internal)} · External ${numberFormat.format(counts.external)} · Unresolved ${numberFormat.format(counts.unresolved)} · Files ${numberFormat.format(graph.nodes.length)} · Dependencies ${numberFormat.format(graph.edges.length)}`;
 
         dependenciesContent.replaceChildren();
+        dependencyGraph.replaceChildren();
+        renderDependencyGraph(graph);
         const cycles = findCircularDependencies(graph);
         const inCycle = new Set(cycles.flat());
         if (cycles.length) {
