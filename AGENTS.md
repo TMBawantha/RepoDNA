@@ -42,6 +42,8 @@ Use `<type>/<short-kebab-case-name>` for branches and `<type>: <short imperative
 - When a pull request introduces a significant architecture decision, add an ADR under `docs/adr/` in the same PR. Use the [template](docs/adr/template.md) and the next sequential number.
 - Preserve the original decision and rationale in accepted ADRs. When replacing a decision, write a new ADR and update the old record's status to `Superseded` with a link to the replacement.
 - Review the diff and stage the intended files before committing.
+- Make each commit a coherent change with a clear purpose. When the working tree contains multiple independent features or fixes, stage and commit each separately.
+- Split a large feature into smaller commits when each part can be understood and reviewed on its own. Keep changes that need to land together in the same commit.
 - Push the topic branch with `git push -u origin <branch>` on its first push. Target `main` in the pull request.
 
 ## Clean up after a merge
