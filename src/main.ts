@@ -155,17 +155,19 @@ sourceButton.addEventListener('click', async () => {
     if (result.files.length) {
       importSummary.textContent = 'Analyzing static imports…';
       try {
-        const { analyzeImports } = await import('./modules/analysis');
+        const { analyzeImports, buildDependencyGraph } = await import('./modules/analysis');
         if (controller.signal.aborted) return;
 
-        const counts = { internal: 0, external: 0, unresolved: 0 };
-        for (const relationship of analyzeImports(
+        const relationships = analyzeImports(
           result.files,
           tree.blobs.map(({ path }) => path),
-        )) {
+        );
+        const graph = buildDependencyGraph(relationships);
+        const counts = { internal: 0, external: 0, unresolved: 0 };
+        for (const relationship of relationships) {
           counts[relationship.kind]++;
         }
-        importSummary.textContent = `Static imports and re-exports in fetched files · Internal ${numberFormat.format(counts.internal)} · External ${numberFormat.format(counts.external)} · Unresolved ${numberFormat.format(counts.unresolved)}`;
+        importSummary.textContent = `Static imports and re-exports in fetched files · Internal ${numberFormat.format(counts.internal)} · External ${numberFormat.format(counts.external)} · Unresolved ${numberFormat.format(counts.unresolved)} · Files ${numberFormat.format(graph.nodes.length)} · Dependencies ${numberFormat.format(graph.edges.length)}`;
       } catch {
         if (!controller.signal.aborted)
           importSummary.textContent = 'Could not analyze static imports.';
