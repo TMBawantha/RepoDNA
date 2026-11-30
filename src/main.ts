@@ -41,6 +41,8 @@ const sourceStatus = document.querySelector('#repository-source-status')!;
 const sourceError = document.querySelector('#repository-source-error')!;
 const sourceFiles = document.querySelector('#repository-source-files')!;
 const importSummary = document.querySelector('#repository-import-summary')!;
+const dependenciesSection = document.querySelector<HTMLElement>('#repository-dependencies')!;
+const dependenciesContent = document.querySelector('#repository-dependencies-content')!;
 document.querySelector('#repository-source-limit')!.textContent =
   `Fetch up to ${MAX_SOURCE_REQUESTS} JavaScript or TypeScript files of at most ${MAX_SOURCE_BYTES / 1024} KiB each.`;
 const numberFormat = new Intl.NumberFormat();
@@ -63,6 +65,8 @@ function clearFeedback() {
   sourceError.textContent = '';
   sourceFiles.replaceChildren();
   importSummary.textContent = '';
+  dependenciesSection.hidden = true;
+  dependenciesContent.replaceChildren();
   treeWarning.hidden = true;
   treeContent.replaceChildren();
 }
@@ -122,6 +126,8 @@ sourceButton.addEventListener('click', async () => {
   sourceError.textContent = '';
   sourceFiles.replaceChildren();
   importSummary.textContent = '';
+  dependenciesSection.hidden = true;
+  dependenciesContent.replaceChildren();
 
   try {
     const result = await fetchRepositorySource(repository, tree.blobs, {
@@ -156,6 +162,7 @@ sourceButton.addEventListener('click', async () => {
       importSummary.textContent = 'Analyzing static imports…';
       try {
         const { analyzeImports, buildDependencyGraph } = await import('./modules/analysis');
+        const { summarizeFileDependencies } = await import('./modules/explorer/dependency-list');
         if (controller.signal.aborted) return;
 
         const relationships = analyzeImports(
@@ -168,6 +175,43 @@ sourceButton.addEventListener('click', async () => {
           counts[relationship.kind]++;
         }
         importSummary.textContent = `Static imports and re-exports in fetched files · Internal ${numberFormat.format(counts.internal)} · External ${numberFormat.format(counts.external)} · Unresolved ${numberFormat.format(counts.unresolved)} · Files ${numberFormat.format(graph.nodes.length)} · Dependencies ${numberFormat.format(graph.edges.length)}`;
+
+        dependenciesContent.replaceChildren();
+        for (const file of summarizeFileDependencies(graph)) {
+          const disclosure = document.createElement('details');
+          const label = document.createElement('summary');
+          label.className = 'cursor-pointer break-all font-medium';
+          label.textContent = file.path;
+          disclosure.append(label);
+
+          for (const [heading, paths] of [
+            ['Imports', file.imports],
+            ['Imported by', file.importedBy],
+          ] as const) {
+            const title = document.createElement('p');
+            title.className = 'mt-2 font-medium text-slate-900';
+            title.textContent = `${heading} (${paths.length})`;
+            disclosure.append(title);
+            if (paths.length) {
+              const list = document.createElement('ul');
+              list.className = 'mt-1 list-disc pl-5 break-all text-slate-700';
+              for (const path of paths) {
+                const item = document.createElement('li');
+                item.textContent = path;
+                list.append(item);
+              }
+              disclosure.append(list);
+            } else {
+              const empty = document.createElement('p');
+              empty.className = 'mt-1 text-slate-600';
+              empty.textContent = 'None';
+              disclosure.append(empty);
+            }
+          }
+
+          dependenciesContent.append(disclosure);
+        }
+        dependenciesSection.hidden = false;
       } catch {
         if (!controller.signal.aborted)
           importSummary.textContent = 'Could not analyze static imports.';
