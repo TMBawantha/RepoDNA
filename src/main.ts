@@ -161,7 +161,8 @@ sourceButton.addEventListener('click', async () => {
     if (result.files.length) {
       importSummary.textContent = 'Analyzing static imports…';
       try {
-        const { analyzeImports, buildDependencyGraph } = await import('./modules/analysis');
+        const { analyzeImports, buildDependencyGraph, findCircularDependencies } =
+          await import('./modules/analysis');
         const { summarizeFileDependencies } = await import('./modules/explorer/dependency-list');
         if (controller.signal.aborted) return;
 
@@ -177,11 +178,21 @@ sourceButton.addEventListener('click', async () => {
         importSummary.textContent = `Static imports and re-exports in fetched files · Internal ${numberFormat.format(counts.internal)} · External ${numberFormat.format(counts.external)} · Unresolved ${numberFormat.format(counts.unresolved)} · Files ${numberFormat.format(graph.nodes.length)} · Dependencies ${numberFormat.format(graph.edges.length)}`;
 
         dependenciesContent.replaceChildren();
+        const cycles = findCircularDependencies(graph);
+        const inCycle = new Set(cycles.flat());
+        if (cycles.length) {
+          const warning = document.createElement('p');
+          warning.className = 'rounded bg-amber-100 p-3 text-amber-900';
+          warning.textContent =
+            `Circular dependencies (${cycles.length}): ` +
+            cycles.map((cycle) => cycle.join(' → ')).join(' · ');
+          dependenciesContent.append(warning);
+        }
         for (const file of summarizeFileDependencies(graph)) {
           const disclosure = document.createElement('details');
           const label = document.createElement('summary');
           label.className = 'cursor-pointer break-all font-medium';
-          label.textContent = file.path;
+          label.textContent = inCycle.has(file.path) ? `${file.path} · circular` : file.path;
           disclosure.append(label);
 
           for (const [heading, paths] of [
