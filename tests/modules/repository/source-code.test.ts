@@ -23,6 +23,19 @@ function blobResponse(blob: RepositoryBlob, content: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('fetchRepositorySource', () => {
+  it('fetches module scripts while excluding generated files and declarations', async () => {
+    const paths = ['a.mjs', 'b.cjs', 'c.mts', 'd.CTS'];
+    const excluded = ['e.d.mts', 'f.min.cjs', 'dist/a.mjs', 'a.d.cts', 'a.generated.mts', 'a.mtsx'];
+    const blobs = [...paths, ...excluded].map((path, i) => makeBlob(path, 1, i));
+    const fetchMock = vi.fn();
+    for (const blob of blobs) fetchMock.mockResolvedValueOnce(blobResponse(blob, 'YQ=='));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await fetchRepositorySource(repository, blobs);
+    expect(result.eligible).toBe(paths.length);
+    expect(result.files.map((file) => file.path)).toEqual(paths);
+  });
+
   it('fetches only eligible snapshot blobs, decodes UTF-8, and reports progress', async () => {
     const file = makeBlob('src/Page.tsx', 3, 1);
     const fetchMock = vi.fn().mockResolvedValue(blobResponse(file, '4Le\nD'));
