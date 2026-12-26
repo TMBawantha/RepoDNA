@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildDependencyGraph } from '../../../src/modules/analysis/dependency-graph';
-import { summarizeFileDependencies } from '../../../src/modules/explorer/dependency-list';
+import {
+  indirectImporters,
+  summarizeFileDependencies,
+} from '../../../src/modules/explorer/dependency-list';
 import { analyzeImports } from '../../../src/modules/analysis/import-analysis';
 
 describe('summarizeFileDependencies', () => {
@@ -24,4 +27,15 @@ describe('summarizeFileDependencies', () => {
   it('returns an empty list for an empty graph', () => {
     expect(summarizeFileDependencies(buildDependencyGraph([]))).toEqual([]);
   });
+});
+
+it('lists indirect importers once, excluding direct imports and cycles back to self', () => {
+  const incoming = new Map([
+    ['a', ['b', 'c']],
+    ['b', ['a', 'c', 'z']],
+    ['c', ['z']],
+    ['z', ['d']],
+  ]);
+  expect(indirectImporters('a', incoming)).toEqual(['d', 'z']);
+  expect(indirectImporters('d', incoming)).toEqual([]);
 });

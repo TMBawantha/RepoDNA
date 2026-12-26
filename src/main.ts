@@ -239,7 +239,8 @@ sourceButton.addEventListener('click', async () => {
       try {
         const { analyzeImports, buildDependencyGraph, findCircularDependencies } =
           await import('./modules/analysis');
-        const { summarizeFileDependencies } = await import('./modules/explorer/dependency-list');
+        const { summarizeFileDependencies, indirectImporters } =
+          await import('./modules/explorer/dependency-list');
         if (controller.signal.aborted) return;
 
         const relationships = analyzeImports(
@@ -266,7 +267,9 @@ sourceButton.addEventListener('click', async () => {
             cycles.map((cycle) => cycle.join(' → ')).join(' · ');
           dependenciesContent.append(warning);
         }
-        for (const file of summarizeFileDependencies(graph)) {
+        const summaries = summarizeFileDependencies(graph);
+        const incoming = new Map(summaries.map((file) => [file.path, file.importedBy]));
+        for (const file of summaries) {
           const disclosure = document.createElement('details');
           const label = document.createElement('summary');
           label.className = 'cursor-pointer break-all font-medium';
@@ -298,6 +301,15 @@ sourceButton.addEventListener('click', async () => {
             }
           }
 
+          disclosure.addEventListener('toggle', function showImpact() {
+            if (!disclosure.open) return;
+            disclosure.removeEventListener('toggle', showImpact);
+            const paths = indirectImporters(file.path, incoming);
+            const impact = document.createElement('p');
+            impact.className = 'mt-2 break-all text-slate-700';
+            impact.textContent = `Indirect importers (${paths.length}) · Potential impact in analyzed files: ${paths.join(', ') || 'None'}`;
+            disclosure.append(impact);
+          });
           dependenciesContent.append(disclosure);
         }
         dependenciesSection.hidden = false;
