@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { analyzeImports } from '../../../src/modules/analysis';
 
 describe('analyzeImports', () => {
+  it('checks script-named directories after sibling substitutions miss', () => {
+    const source = { path: 'a.ts', content: "import './theme.js'; export * from './ui.jsx';" };
+    const paths = ['theme.js/index.ts', 'ui.jsx/index.tsx'];
+
+    expect(analyzeImports([source], paths)).toMatchObject([
+      { kind: 'internal', targetPath: paths[0] },
+      { kind: 'internal', targetPath: paths[1] },
+    ]);
+    expect(analyzeImports([source], [...paths, 'theme.ts'])[0]).toMatchObject({
+      targetPath: 'theme.ts',
+    });
+    expect(analyzeImports([source], ['theme.js.ts'])[0].kind).toBe('unresolved');
+  });
+
   it('extracts declarations and ignores comments, strings, local exports, and dynamic imports', () => {
     const results = analyzeImports([
       {

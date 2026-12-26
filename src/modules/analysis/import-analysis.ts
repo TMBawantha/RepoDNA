@@ -46,15 +46,16 @@ function resolveRelativeImport(
     if (scriptExtension) {
       const stem = path.slice(0, -scriptExtension[0].length);
       const replacements = scriptExtension[0] === '.jsx' ? ['.tsx', '.ts'] : ['.ts', '.tsx'];
-      return replacements
+      const replacement = replacements
         .map((extension) => stem + extension)
         .find((file) => repositoryPaths.has(file));
+      if (replacement) return replacement;
+    } else {
+      const file = extensions
+        .map((extension) => path + extension)
+        .find((file) => repositoryPaths.has(file));
+      if (file) return file;
     }
-
-    const file = extensions
-      .map((extension) => path + extension)
-      .find((file) => repositoryPaths.has(file));
-    if (file) return file;
   }
 
   const index = path ? path + '/index' : 'index';
