@@ -1,3 +1,4 @@
+import { attachPathFilter } from './modules/explorer/path-filter';
 import { summarizeFileClassification } from './modules/analysis/file-classification';
 import type { DependencyGraph } from './modules/analysis';
 import { layoutDependencyGraph, neighborsOf } from './modules/explorer/dependency-graph-view';
@@ -270,6 +271,7 @@ sourceButton.addEventListener('click', async () => {
           const disclosure = document.createElement('details');
           const label = document.createElement('summary');
           label.className = 'cursor-pointer break-all font-medium';
+          disclosure.dataset.path = file.path;
           label.textContent = inCycle.has(file.path) ? `${file.path} · circular` : file.path;
           disclosure.append(label);
 
@@ -300,6 +302,7 @@ sourceButton.addEventListener('click', async () => {
 
           dependenciesContent.append(disclosure);
         }
+        attachPathFilter(dependenciesContent);
         dependenciesSection.hidden = false;
       } catch {
         if (!controller.signal.aborted)
