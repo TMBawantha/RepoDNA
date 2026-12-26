@@ -128,7 +128,7 @@ function renderDependencyGraph(graph: DependencyGraph) {
   svg.setAttribute('width', String(view.width + 220));
   svg.setAttribute('height', String(view.height));
   svg.setAttribute('viewBox', `-8 -8 ${view.width + 220} ${view.height + 16}`);
-  svg.setAttribute('role', 'img');
+  svg.setAttribute('role', 'group');
   svg.setAttribute('aria-label', 'Dependency graph');
   svg.classList.add('block', 'max-w-none', 'p-2');
 
@@ -154,6 +154,10 @@ function renderDependencyGraph(graph: DependencyGraph) {
   const nodeElements = new Map<string, SVGGElement>();
   for (const node of view.nodes) {
     const group = document.createElementNS(svgNamespace, 'g');
+    group.setAttribute('role', 'button');
+    group.setAttribute('tabindex', '0');
+    group.setAttribute('aria-pressed', 'false');
+    group.setAttribute('aria-label', node.inCycle ? node.path + ' (circular)' : node.path);
     group.style.cursor = 'pointer';
     const circle = document.createElementNS(svgNamespace, 'circle');
     circle.setAttribute('cx', String(node.x));
@@ -175,12 +179,26 @@ function renderDependencyGraph(graph: DependencyGraph) {
   }
 
   let selected: string | undefined;
-  svg.addEventListener('click', (event) => {
-    const group = (event.target as Element).closest('g[data-path]');
-    const path = group?.getAttribute('data-path') ?? undefined;
+  const toolbar = document.createElement('div');
+  toolbar.className =
+    'sticky left-0 flex items-center justify-between gap-3 bg-slate-50 p-3 text-sm';
+  const status = document.createElement('output');
+  status.className = 'break-all';
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.textContent = 'Clear selection';
+  clear.className = 'shrink-0 rounded border px-3 py-1 disabled:opacity-50';
+  toolbar.append(status, clear);
+
+  function select(path?: string) {
     selected = selected === path ? undefined : path;
     const visible = selected ? neighborsOf(view, selected) : undefined;
+    clear.disabled = !selected;
+    status.textContent = visible
+      ? `${selected} · Direct neighbors: ${visible.size - 1}`
+      : 'All files';
     for (const [nodePath, element] of nodeElements) {
+      element.setAttribute('aria-pressed', String(nodePath === selected));
       element.setAttribute('opacity', !visible || visible.has(nodePath) ? '1' : '0.25');
     }
     for (const line of edgeElements) {
@@ -188,9 +206,25 @@ function renderDependencyGraph(graph: DependencyGraph) {
         !selected || line.dataset.source === selected || line.dataset.target === selected;
       line.setAttribute('opacity', connected ? '1' : '0.15');
     }
-  });
+  }
 
-  dependencyGraph.append(svg);
+  clear.addEventListener('click', () => {
+    if (selected) nodeElements.get(selected)?.focus();
+    select();
+  });
+  svg.addEventListener('click', (event) => {
+    select(
+      (event.target as Element).closest('g[data-path]')?.getAttribute('data-path') ?? undefined,
+    );
+  });
+  svg.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') select();
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) select((event.target as Element).getAttribute('data-path') ?? undefined);
+  });
+  select();
+  dependencyGraph.append(toolbar, svg);
 }
 
 sourceButton.addEventListener('click', async () => {
