@@ -1,6 +1,10 @@
 import { summarizeFileClassification } from './modules/analysis/file-classification';
 import type { DependencyGraph } from './modules/analysis';
-import { layoutDependencyGraph, neighborsOf } from './modules/explorer/dependency-graph-view';
+import {
+  dependencyEdgePath,
+  layoutDependencyGraph,
+  neighborsOf,
+} from './modules/explorer/dependency-graph-view';
 import { parseRepositoryUrl } from './modules/repository';
 import { fetchRepositoryMetadata, type RepositoryMetadata } from './modules/repository/metadata';
 import { fetchRepositoryFileTree, type RepositoryFileTree } from './modules/repository/file-tree';
@@ -133,22 +137,20 @@ function renderDependencyGraph(graph: DependencyGraph) {
   svg.classList.add('block', 'max-w-none', 'p-2');
 
   const positions = new Map(view.nodes.map((node) => [node.path, node]));
-  const edgeElements: SVGLineElement[] = [];
+  const edgeElements: SVGPathElement[] = [];
   for (const edge of view.edges) {
     const from = positions.get(edge.sourcePath);
     const to = positions.get(edge.targetPath);
     if (!from || !to) continue;
-    const line = document.createElementNS(svgNamespace, 'line');
-    line.setAttribute('x1', String(from.x));
-    line.setAttribute('y1', String(from.y));
-    line.setAttribute('x2', String(to.x));
-    line.setAttribute('y2', String(to.y));
-    line.setAttribute('stroke', '#94a3b8');
-    line.setAttribute('stroke-width', '1.5');
-    line.dataset.source = edge.sourcePath;
-    line.dataset.target = edge.targetPath;
-    svg.append(line);
-    edgeElements.push(line);
+    const path = document.createElementNS(svgNamespace, 'path');
+    path.setAttribute('d', dependencyEdgePath(from, to));
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#94a3b8');
+    path.setAttribute('stroke-width', '1.5');
+    path.dataset.source = edge.sourcePath;
+    path.dataset.target = edge.targetPath;
+    svg.append(path);
+    edgeElements.push(path);
   }
 
   const nodeElements = new Map<string, SVGGElement>();
@@ -183,10 +185,10 @@ function renderDependencyGraph(graph: DependencyGraph) {
     for (const [nodePath, element] of nodeElements) {
       element.setAttribute('opacity', !visible || visible.has(nodePath) ? '1' : '0.25');
     }
-    for (const line of edgeElements) {
+    for (const edge of edgeElements) {
       const connected =
-        !selected || line.dataset.source === selected || line.dataset.target === selected;
-      line.setAttribute('opacity', connected ? '1' : '0.15');
+        !selected || edge.dataset.source === selected || edge.dataset.target === selected;
+      edge.setAttribute('opacity', connected ? '1' : '0.15');
     }
   });
 

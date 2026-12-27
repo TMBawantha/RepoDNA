@@ -2,9 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { buildDependencyGraph } from '../../../src/modules/analysis/dependency-graph';
 import { analyzeImports } from '../../../src/modules/analysis/import-analysis';
 import {
+  dependencyEdgePath,
   layoutDependencyGraph,
   neighborsOf,
 } from '../../../src/modules/explorer/dependency-graph-view';
+
+describe('dependencyEdgePath', () => {
+  it('draws a loop above a self-importing file', () => {
+    const imports = analyzeImports([{ path: 'self.ts', content: 'import "./self";' }]);
+    const view = layoutDependencyGraph(buildDependencyGraph(imports));
+    const [node] = view.nodes;
+    expect(view.edges).toEqual([{ sourcePath: node.path, targetPath: node.path }]);
+    expect(dependencyEdgePath(node, node)).toBe(`M ${node.x - 6} ${node.y - 5} a 10 10 0 1 1 12 0`);
+  });
+
+  it('keeps a straight line between different files in a cycle', () => {
+    const from = { path: 'a.ts', x: 100, y: 40, inCycle: true };
+    const to = { path: 'b.ts', x: 340, y: 40, inCycle: true };
+    expect(dependencyEdgePath(from, to)).toBe('M 100 40 L 340 40');
+  });
+});
 
 describe('layoutDependencyGraph', () => {
   it('places importers left of their dependencies in deterministic columns', () => {

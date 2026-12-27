@@ -104,6 +104,14 @@ export function layoutDependencyGraph(graph: DependencyGraph): DependencyGraphVi
   return { width, height, nodes, edges };
 }
 
+export function dependencyEdgePath(from: GraphViewNode, to: GraphViewNode): string {
+  if (from.path === to.path) {
+    // Join two points just inside the 8px node with the long arc above it, clear of the label.
+    return `M ${from.x - 6} ${from.y - 5} a 10 10 0 1 1 12 0`;
+  }
+  return `M ${from.x} ${from.y} L ${to.x} ${to.y}`;
+}
+
 export function neighborsOf(view: DependencyGraphView, path: string): Set<string> {
   const neighbors = new Set<string>([path]);
   for (const edge of view.edges) {
