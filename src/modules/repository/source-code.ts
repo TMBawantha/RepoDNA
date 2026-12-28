@@ -26,14 +26,15 @@ const generatedDirectories = new Set([
   'generated',
   '__generated__',
 ]);
-const generatedFilename = /(?:\.d\.[cm]?ts$|\.(?:min|bundle|generated|gen)\.[jt]sx?$)/i;
+const scriptExtension = /\.(?:[jt]sx?|[cm][jt]s)$/;
+const generatedFilename = /(?:\.d\.[cm]?ts|\.(?:min|bundle|generated|gen)\.[^.]+)$/;
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 function isSourceFile(blob: RepositoryBlob): boolean {
   const parts = blob.path.toLowerCase().split('/');
   const name = parts.pop()!;
   return (
-    /\.[jt]sx?$/.test(name) &&
+    scriptExtension.test(name) &&
     !generatedFilename.test(name) &&
     !parts.some((part) => generatedDirectories.has(part)) &&
     blob.size <= MAX_SOURCE_BYTES
