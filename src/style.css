@@ -1,1 +1,22 @@
 @import 'tailwindcss';
+
+#repository-dependency-graph g[aria-pressed='true'] circle {
+  stroke: #172554;
+  stroke-width: 3;
+}
+
+#repository-dependency-graph g[aria-pressed='true'] text {
+  font-weight: 700;
+}
+
+#repository-dependency-graph g:focus-visible {
+  opacity: 1;
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+
+#repository-dependency-graph text {
+  paint-order: stroke;
+  stroke: white;
+  stroke-width: 3px;
+}
