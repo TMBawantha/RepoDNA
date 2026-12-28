@@ -14,7 +14,7 @@ interface ImportReference {
 export type ImportRelationship = ImportReference &
   ({ kind: 'internal'; targetPath: string } | { kind: 'external' | 'unresolved' });
 
-const extensions = ['.ts', '.tsx', '.js', '.jsx'];
+const extensions = ['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs'];
 const relativeSpecifier = /^\.{1,2}(?:\/|$)/;
 
 function normalizeRelativePath(sourcePath: string, specifier: string): string | undefined {
@@ -42,10 +42,14 @@ function resolveRelativeImport(
   if (!directoryOnly) {
     if (repositoryPaths.has(path)) return path;
 
-    const scriptExtension = /\.jsx?$/.exec(path);
+    const scriptExtension = /\.(?:jsx?|[mc]js)$/.exec(path);
     if (scriptExtension) {
       const stem = path.slice(0, -scriptExtension[0].length);
-      const replacements = scriptExtension[0] === '.jsx' ? ['.tsx', '.ts'] : ['.ts', '.tsx'];
+      const replacements = new Map([
+        ['.mjs', ['.mts']],
+        ['.cjs', ['.cts']],
+        ['.jsx', ['.tsx', '.ts']],
+      ]).get(scriptExtension[0]) ?? ['.ts', '.tsx'];
       const replacement = replacements
         .map((extension) => stem + extension)
         .find((file) => repositoryPaths.has(file));

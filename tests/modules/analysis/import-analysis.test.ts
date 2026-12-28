@@ -2,6 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { analyzeImports } from '../../../src/modules/analysis';
 
 describe('analyzeImports', () => {
+  it('resolves module substitutions after exact files and before indexes', () => {
+    const source = {
+      path: 'a.ts',
+      content: "import './b.mjs'; import './c.cjs'; import './d.mjs'; import './e/';",
+    };
+    expect(
+      analyzeImports(
+        [source],
+        ['b.mts', 'b.mjs/index.ts', 'c.cts', 'd.mjs', 'd.mts', 'e/index.cjs'],
+      ),
+    ).toMatchObject(
+      ['b.mts', 'c.cts', 'd.mjs', 'e/index.cjs'].map((targetPath) => ({
+        kind: 'internal',
+        targetPath,
+      })),
+    );
+  });
   it('tracks import-equals module references and skips namespace aliases', () => {
     const content = [
       'import lib = require("./lib");',
