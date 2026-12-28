@@ -1,3 +1,4 @@
+import { countTypeScriptFiles } from './modules/analysis/count-typescript-files';
 import { attachPathFilter } from './modules/explorer/path-filter';
 import { summarizeFileClassification } from './modules/analysis/file-classification';
 import type { DependencyGraph } from './modules/analysis';
@@ -284,12 +285,13 @@ sourceButton.addEventListener('click', async () => {
           result.files,
           tree.blobs.map(({ path }) => path),
         );
-        const graph = buildDependencyGraph(relationships);
+        const analyzed = new Set(result.files.map((file) => file.path));
+        const graph = buildDependencyGraph(relationships, analyzed);
         const counts = { internal: 0, external: 0, unresolved: 0 };
         for (const relationship of relationships) {
           counts[relationship.kind]++;
         }
-        importSummary.textContent = `Static imports and re-exports in fetched files · Internal ${numberFormat.format(counts.internal)} · External ${numberFormat.format(counts.external)} · Unresolved ${numberFormat.format(counts.unresolved)} · Files ${numberFormat.format(graph.nodes.length)} · Dependencies ${numberFormat.format(graph.edges.length)}`;
+        importSummary.textContent = `Static imports and re-exports in fetched files · TypeScript files ${countTypeScriptFiles([...analyzed])} · Internal ${numberFormat.format(counts.internal)} · External ${numberFormat.format(counts.external)} · Unresolved ${numberFormat.format(counts.unresolved)} · Files ${numberFormat.format(graph.nodes.length)} · Dependencies ${numberFormat.format(graph.edges.length)}`;
 
         dependenciesContent.replaceChildren();
         dependencyGraph.replaceChildren();
@@ -312,6 +314,9 @@ sourceButton.addEventListener('click', async () => {
           label.className = 'cursor-pointer break-all font-medium';
           disclosure.dataset.path = file.path;
           label.textContent = inCycle.has(file.path) ? `${file.path} · circular` : file.path;
+          if (!analyzed.has(file.path)) label.textContent += ' · Source not analyzed';
+          else if (!file.imports.length && !file.importedBy.length)
+            label.textContent += ' · No internal links in analyzed files';
           disclosure.append(label);
 
           for (const [heading, paths] of [
@@ -320,7 +325,10 @@ sourceButton.addEventListener('click', async () => {
           ] as const) {
             const title = document.createElement('p');
             title.className = 'mt-2 font-medium text-slate-900';
-            title.textContent = `${heading} (${paths.length})`;
+            title.textContent =
+              heading === 'Imports' && !analyzed.has(file.path)
+                ? heading
+                : `${heading} (${paths.length})`;
             disclosure.append(title);
             if (paths.length) {
               const list = document.createElement('ul');
@@ -334,7 +342,10 @@ sourceButton.addEventListener('click', async () => {
             } else {
               const empty = document.createElement('p');
               empty.className = 'mt-1 text-slate-600';
-              empty.textContent = 'None';
+              empty.textContent =
+                heading === 'Imports' && !analyzed.has(file.path)
+                  ? 'Unknown (source not analyzed)'
+                  : 'None in analyzed files';
               disclosure.append(empty);
             }
           }
