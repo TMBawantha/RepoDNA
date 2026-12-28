@@ -7,7 +7,7 @@ export interface RepositoryInfo {
 export function parseRepositoryUrl(value: string): RepositoryInfo | null {
   const match =
     /^https?:\/\/github\.com\/([a-z\d](?:[a-z\d-]{0,37}[a-z\d])?)\/([a-z\d._-]+)\/?$/i.exec(
-      value.trim(),
+      value.trim().split('#', 1)[0],
     );
 
   if (!match) return null;
