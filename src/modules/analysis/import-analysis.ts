@@ -74,16 +74,20 @@ export function analyzeImports(
     const ast = ts.createSourceFile(path, content, ts.ScriptTarget.Latest);
 
     for (const statement of ast.statements) {
-      const isImport = ts.isImportDeclaration(statement);
-      if (!isImport && !ts.isExportDeclaration(statement)) continue;
-      const specifierNode = statement.moduleSpecifier;
+      let specifierNode: ts.Expression | undefined;
+      if (ts.isImportEqualsDeclaration(statement)) {
+        if (!ts.isExternalModuleReference(statement.moduleReference)) continue;
+        specifierNode = statement.moduleReference.expression;
+      } else if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) {
+        specifierNode = statement.moduleSpecifier;
+      }
       if (!specifierNode || !ts.isStringLiteral(specifierNode)) continue;
 
       const specifier = specifierNode.text;
       const reference: ImportReference = {
         sourcePath: path,
         specifier,
-        syntax: isImport ? 'import' : 're-export',
+        syntax: ts.isExportDeclaration(statement) ? 're-export' : 'import',
       };
 
       if (!relativeSpecifier.test(specifier)) {

@@ -2,6 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { analyzeImports } from '../../../src/modules/analysis';
 
 describe('analyzeImports', () => {
+  it('tracks import-equals module references and skips namespace aliases', () => {
+    const content = [
+      'import lib = require("./lib");',
+      'import pkg = require("pkg");',
+      'import missing = require("./missing");',
+      'import alias = lib.member;',
+    ].join('\n');
+    const sourcePath = 'main.ts';
+    const base = { sourcePath, syntax: 'import' };
+    expect(analyzeImports([{ path: sourcePath, content }], ['lib.ts'])).toEqual([
+      { ...base, specifier: './lib', kind: 'internal', targetPath: 'lib.ts' },
+      { ...base, specifier: 'pkg', kind: 'external' },
+      { ...base, specifier: './missing', kind: 'unresolved' },
+    ]);
+  });
+
   it('extracts declarations and ignores comments, strings, local exports, and dynamic imports', () => {
     const results = analyzeImports([
       {
