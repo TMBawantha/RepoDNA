@@ -36,7 +36,7 @@ export function buildDependencyGraph(
     paths.add(relationship.sourcePath);
     if (relationship.kind === 'internal') {
       paths.add(relationship.targetPath);
-      const key = [relationship.sourcePath, relationship.targetPath].join('|');
+      const key = JSON.stringify([relationship.sourcePath, relationship.targetPath]);
       if (!seenEdges.has(key)) {
         seenEdges.add(key);
         edges.push({

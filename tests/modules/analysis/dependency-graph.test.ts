@@ -3,6 +3,20 @@ import { analyzeImports } from '../../../src/modules/analysis/import-analysis';
 import { buildDependencyGraph } from '../../../src/modules/analysis/dependency-graph';
 
 describe('buildDependencyGraph', () => {
+  it('preserves distinct path pairs containing pipes', () => {
+    const relationships = analyzeImports([
+      { path: 'a.ts', content: 'import "./b.ts|c.ts";' },
+      { path: 'a.ts|b.ts', content: 'import "./c.ts";' },
+      { path: 'b.ts|c.ts', content: '' },
+      { path: 'c.ts', content: '' },
+    ]);
+
+    expect(buildDependencyGraph(relationships).edges).toEqual([
+      { sourcePath: 'a.ts', targetPath: 'b.ts|c.ts' },
+      { sourcePath: 'a.ts|b.ts', targetPath: 'c.ts' },
+    ]);
+  });
+
   it('creates one node per file and one edge per internal import', () => {
     const relationships = analyzeImports([
       {
