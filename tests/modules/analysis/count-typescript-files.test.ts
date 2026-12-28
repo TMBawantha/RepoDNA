@@ -20,4 +20,9 @@ describe('countTypeScriptFiles', () => {
   it('counts all files when they are TypeScript files', () => {
     expect(countTypeScriptFiles(['src/main.ts', 'src/app.tsx'])).toBe(2);
   });
+
+  it('matches classification for module extensions and mixed case', () => {
+    const files = ['main.ts', 'src/math.mts', 'util.cts', 'App.TSX', 'x.js'];
+    expect(countTypeScriptFiles(files)).toBe(4);
+  });
 });
