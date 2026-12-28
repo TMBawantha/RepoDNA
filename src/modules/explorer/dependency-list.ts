@@ -29,3 +29,19 @@ export function summarizeFileDependencies(graph: DependencyGraph): FileDependenc
       importedBy: [...(importedBy.get(path) ?? [])].sort(),
     }));
 }
+
+export function indirectImporters(path: string, incoming: ReadonlyMap<string, string[]>): string[] {
+  const direct = incoming.get(path) ?? [];
+  const seen = new Set([path, ...direct]);
+  const pending = [...direct];
+  const result: string[] = [];
+  for (const current of pending) {
+    for (const parent of incoming.get(current) ?? []) {
+      if (seen.has(parent)) continue;
+      seen.add(parent);
+      pending.push(parent);
+      result.push(parent);
+    }
+  }
+  return result.sort();
+}
