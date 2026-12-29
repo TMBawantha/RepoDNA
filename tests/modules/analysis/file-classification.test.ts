@@ -8,6 +8,12 @@ describe('classifyFile', () => {
   it.each([
     ['main.ts', 'TypeScript', 'Source'],
     ['app.js', 'JavaScript', 'Source'],
+    ['test.js', 'JavaScript', 'Testing'],
+    ['test-api.js', 'JavaScript', 'Testing'],
+    ['api-test.js', 'JavaScript', 'Testing'],
+    ['parser.test.js', 'JavaScript', 'Testing'],
+    ['contest.js', 'JavaScript', 'Source'],
+    ['test-api.py', 'Python', 'Source'],
     ['style.css', 'CSS', 'Styling'],
     ['package.json', 'JSON', 'Configuration'],
     ['README.md', 'Markdown', 'Documentation'],
@@ -28,6 +34,23 @@ describe('classifyFile', () => {
 });
 
 describe('summarizeFileClassification', () => {
+  it('counts uppercase .C as C++ and lowercase .c as C', () => {
+    const summary = summarizeFileClassification({
+      truncated: false,
+      nodes: [
+        { name: 'solver.C', kind: 'file' },
+        { name: 'solver.c', kind: 'file' },
+        { name: 'other.cpp', kind: 'file' },
+      ],
+    });
+
+    expect(summary.languages).toEqual([
+      { label: 'C++', count: 2 },
+      { label: 'C', count: 1 },
+    ]);
+    expect(summary.categories).toEqual([{ label: 'Source', count: 3 }]);
+  });
+
   it('counts nested files by format and category and excludes directories and submodules', () => {
     expect(
       summarizeFileClassification({

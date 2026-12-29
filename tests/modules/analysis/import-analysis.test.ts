@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { analyzeImports } from '../../../src/modules/analysis';
 
 describe('analyzeImports', () => {
+  it('skips unterminated specifiers while keeping valid imports', () => {
+    const targets = (content: string) =>
+      analyzeImports([{ path: 'a.ts', content }], ['b.ts', 'c.ts']).map((entry) =>
+        entry.kind === 'internal' ? entry.targetPath : entry.kind,
+      );
+
+    expect(targets("import './b\nimport './c'")).toEqual(['c.ts']);
+    expect(targets("import './b'\nimport './c'")).toEqual(['b.ts', 'c.ts']);
+  });
+
   it('resolves module substitutions after exact files and before indexes', () => {
     const source = {
       path: 'a.ts',

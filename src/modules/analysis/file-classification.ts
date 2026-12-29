@@ -99,7 +99,7 @@ export function classifyFile(name: string): FileClassification {
 
   const separator = filename.lastIndexOf('.');
   const extension = separator > 0 ? filename.slice(separator + 1) : '';
-  const format = extensions.get(extension);
+  const format = extensions.get(extension === 'c' && name.endsWith('.C') ? 'cpp' : extension);
 
   if (
     /^(?:readme|license|notice|changelog|contributing|code_of_conduct)(?:\.|$)/.test(filename) &&
@@ -112,7 +112,8 @@ export function classifyFile(name: string): FileClassification {
 
   const stem = filename.slice(0, separator);
   if (format.category === 'Source') {
-    if (/\.(?:test|spec)$/.test(stem) || /^test_.+|_test$/.test(stem)) {
+    const isNodeTest = extension === 'js' && /^(?:test|test-.+|.+-test)$/.test(stem);
+    if (isNodeTest || /\.(?:test|spec)$/.test(stem) || /^test_.+|_test$/.test(stem)) {
       return { language: format.language, category: 'Testing' };
     }
     if (/\.config$/.test(stem)) return { language: format.language, category: 'Configuration' };

@@ -82,6 +82,29 @@ describe('fetchRepositorySource', () => {
     expect(result.errors).toHaveLength(MAX_SOURCE_REQUESTS);
   });
 
+  it.each([
+    ['UTF-16LE', '//5pAG0AcABvAHIAdAAgACcALgAvAGIAJwA7AA=='],
+    ['UTF-16BE', '/v8AaQBtAHAAbwByAHQAIAAnAC4ALwBiACcAOw=='],
+  ])('decodes BOM-marked %s source', async (_, data) => {
+    const file = makeBlob('a.ts', 28, 1);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(blobResponse(file, data)));
+
+    const result = await fetchRepositorySource(repository, [file]);
+
+    expect(result.files).toEqual([{ path: 'a.ts', content: "import './b';" }]);
+    expect(result.skippedBinary).toBe(0);
+  });
+
+  it.each(['//5h', '//4AAA=='])('skips truncated or NUL-containing UTF-16 (%s)', async (data) => {
+    const file = makeBlob('binary.ts', atob(data).length, 1);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(blobResponse(file, data)));
+
+    const result = await fetchRepositorySource(repository, [file]);
+
+    expect(result.skippedBinary).toBe(1);
+    expect(result.files).toEqual([]);
+  });
+
   it('skips binary data and continues after an invalid blob response', async () => {
     const binary = makeBlob('binary.ts', 1, 1);
     const invalid = makeBlob('invalid.jsx', 1, 2);
@@ -121,6 +144,28 @@ describe('fetchRepositorySource', () => {
       expect(result.errors[0]).toContain('rate limit reached');
     },
   );
+
+  it('keeps the last successful blob and stops when the quota reaches zero', async () => {
+    const first = makeBlob('a.ts', 1, 1);
+    const response = blobResponse(first, 'IA==');
+    response.headers.set('x-ratelimit-remaining', '0');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response)
+      .mockResolvedValue(new Response(null, { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await fetchRepositorySource(repository, [
+      first,
+      makeBlob('b.ts', 1, 2),
+      makeBlob('c.ts', 1, 3),
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.files).toEqual([{ path: 'a.ts', content: ' ' }]);
+    expect(result.unrequested).toBe(2);
+    expect(result.errors).toEqual(['GitHub API rate limit reached. Try again later.']);
+  });
 
   it('aborts a running batch without requesting more files', async () => {
     const controller = new AbortController();

@@ -28,7 +28,7 @@ const generatedDirectories = new Set([
 ]);
 const scriptExtension = /\.(?:[jt]sx?|[cm][jt]s)$/;
 const generatedFilename = /(?:\.d\.[cm]?ts|\.(?:min|bundle|generated|gen)\.[^.]+)$/;
-const decoder = new TextDecoder('utf-8', { fatal: true });
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
 function isSourceFile(blob: RepositoryBlob): boolean {
   const parts = blob.path.toLowerCase().split('/');
@@ -64,10 +64,16 @@ async function readBlob(response: Response, blob: RepositoryBlob): Promise<strin
   }
   const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
   if (bytes.length !== blob.size) throw new Error('GitHub returned an unexpected content size.');
-  if (bytes.includes(0)) return null;
+  let decoder = utf8Decoder;
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+    decoder = new TextDecoder('utf-16le', { fatal: true });
+  } else if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    decoder = new TextDecoder('utf-16be', { fatal: true });
+  }
 
   try {
-    return decoder.decode(bytes);
+    const text = decoder.decode(bytes);
+    return text.includes('\0') ? null : text;
   } catch {
     return null;
   }
@@ -109,6 +115,11 @@ export async function fetchRepositorySource(
         );
       }
       if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}.`);
+
+      if (response.headers.get('x-ratelimit-remaining') === '0' && completed + 1 < batch.length) {
+        stopped = true;
+        errors.push('GitHub API rate limit reached. Try again later.');
+      }
 
       const content = await readBlob(response, blob);
       if (content === null) {

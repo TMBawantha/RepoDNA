@@ -87,6 +87,7 @@ export function analyzeImports(
         specifierNode = statement.moduleSpecifier;
       }
       if (!specifierNode || !ts.isStringLiteral(specifierNode)) continue;
+      if (specifierNode.isUnterminated) continue;
 
       const specifier = specifierNode.text;
       const reference: ImportReference = {
