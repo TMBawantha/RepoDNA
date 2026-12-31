@@ -4,6 +4,8 @@ export function pathMatcher(query: string) {
 }
 
 export function attachPathFilter(container: Element) {
+  if (container.querySelector(':scope > [data-path-filter]')) return;
+
   const rows = Array.from(container.querySelectorAll('details'), (row) => ({
     row,
     path: row.dataset.path ?? '',
@@ -11,6 +13,7 @@ export function attachPathFilter(container: Element) {
   if (!rows.length) return;
 
   const label = document.createElement('label');
+  label.dataset.pathFilter = '';
   label.className = 'block font-medium text-slate-900';
   label.textContent = 'Filter by file path';
   const input = document.createElement('input');
